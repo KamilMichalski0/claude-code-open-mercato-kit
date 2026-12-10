@@ -45,7 +45,7 @@ jobs:
             echo "::notice::$secret is not set - agent evals skipped, nothing spent"
             echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if [ "$EVENT" = "pull_request" ] && git diff --quiet "$BASE" HEAD -- CLAUDE.md AGENTS.md .claude evals; then
+          if [ "$EVENT" = "pull_request" ] && git diff --quiet "$BASE" HEAD -- CLAUDE.md AGENTS.md .claude evals ':!evals/results' ':!evals/README.md'; then
             echo "::notice::agent configuration and evals unchanged - skipped"
             echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
           fi

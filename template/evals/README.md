@@ -52,4 +52,4 @@ Check new cases against a real good answer before you trust them (`EVAL_KEEP=1`,
 
 ## CI
 
-`.github/workflows/agent-evals.yml` runs on pull requests that change `CLAUDE.md`, `AGENTS.md`, `.claude/` or `evals/`, on the 1st of every month at 03:00 UTC, and by hand (model and case as inputs). It runs on the Anthropic API with a cap of 1.50 USD per case (`EVAL_MAX_BUDGET_USD`) and skips with a notice, spending nothing, while the `ANTHROPIC_API_KEY` secret is not set. Set a spend limit in the Anthropic Console before adding the secret.
+`.github/workflows/agent-evals.yml` runs on pull requests that change `CLAUDE.md`, `AGENTS.md`, `.claude/` or `evals/` (except `evals/results/` and this README), on the 1st of every month at 03:00 UTC, and by hand (model and case as inputs). It runs on the Anthropic API with a cap of 1.50 USD per case (`EVAL_MAX_BUDGET_USD`) and skips with a notice, spending nothing, while the `ANTHROPIC_API_KEY` secret is not set. Set a spend limit in the Anthropic Console before adding the secret.
