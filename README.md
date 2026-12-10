@@ -26,6 +26,7 @@ npx create-mercato-app my-app --preset crm --init-git --agents claude-code
 git clone https://github.com/KamilMichalski0/claude-code-open-mercato-kit.git
 node claude-code-open-mercato-kit/install.mjs my-app
 cd my-app
+yarn install      # also brings yarn.lock in line; evals and CI install with --immutable
 git add -A && git commit -m "Open Mercato app with the Claude Code kit"
 yarn test:hooks && yarn test:evals-runner && yarn test:kit-scripts
 yarn intent:check && yarn skills:check
