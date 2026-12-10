@@ -1,0 +1,8 @@
+{
+  "test:hooks": "node --test .claude/hooks/__tests__/*.test.mjs",
+  "test:evals-runner": "node --test evals/__tests__/*.test.mjs",
+  "test:kit-scripts": "node --test scripts/intent/__tests__/*.test.mjs scripts/skills/__tests__/*.test.mjs",
+  "evals": "bash evals/run.sh",
+  "intent:check": "node scripts/intent/check-intents.mjs",
+  "skills:check": "node scripts/skills/check-skills.mjs"
+}

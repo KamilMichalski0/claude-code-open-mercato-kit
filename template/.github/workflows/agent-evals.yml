@@ -1,0 +1,99 @@
+name: Agent evals
+
+# Replays real tasks under the current agent configuration (CLAUDE.md,
+# AGENTS.md, .claude/) and grades the result: evals/README.md. Runs on the
+# Anthropic API, so only when that configuration or the evals change, once a
+# month against drift (the model aliases move), and by hand. Without the
+# ANTHROPIC_API_KEY secret it skips with a notice and spends nothing.
+on:
+  pull_request:
+  schedule:
+    - cron: '0 3 1 * *'
+  workflow_dispatch:
+    inputs:
+      model:
+        description: 'sonnet, opus, haiku, deepseek or deepseek-flash'
+        default: sonnet
+      case:
+        description: 'One case name (empty = all)'
+        default: ''
+
+concurrency:
+  group: agent-evals-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide whether to run
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          MODEL: ${{ inputs.model || 'sonnet' }}
+          HAS_ANTHROPIC: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_DEEPSEEK: ${{ secrets.DEEPSEEK_API_KEY != '' }}
+        run: |
+          case "$MODEL" in deepseek*) has=$HAS_DEEPSEEK; secret=DEEPSEEK_API_KEY ;; *) has=$HAS_ANTHROPIC; secret=ANTHROPIC_API_KEY ;; esac
+          if [ "$has" != "true" ]; then
+            echo "::notice::$secret is not set - agent evals skipped, nothing spent"
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "pull_request" ] && git diff --quiet "$BASE" HEAD -- CLAUDE.md AGENTS.md .claude evals; then
+            echo "::notice::agent configuration and evals unchanged - skipped"
+            echo "run=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 24
+
+      - name: Enable corepack and install Claude Code
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          corepack enable
+          npm install -g @anthropic-ai/claude-code@2.1.341
+
+      - name: Restore yarn cache
+        if: steps.gate.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: yarn-berry-${{ runner.os }}-
+
+      - name: Run evals
+        if: steps.gate.outputs.run == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          EVAL_MAX_BUDGET_USD: '1.50'
+          MODEL: ${{ inputs.model || 'sonnet' }}
+          CASE: ${{ inputs.case }}
+        run: |
+          git config --global user.name evals && git config --global user.email evals@example.com
+          args=(--model "$MODEL"); [ -n "$CASE" ] && args+=(--case "$CASE")
+          bash evals/run.sh "${args[@]}" | tee evals-output.txt
+
+      - name: Summary
+        if: always() && steps.gate.outputs.run == 'true'
+        run: |
+          {
+            echo '### Agent evals'; echo; echo '```'; cat evals-output.txt 2>/dev/null; echo '```'
+            for f in evals/results/*.json; do [ -f "$f" ] && jq -r '"\(.model): \(.passed)/\(.total) passed, \(.costUsd * 100 | round / 100) USD, \(.seconds / 60 | floor) min"' "$f"; done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.gate.outputs.run == 'true'
+        with:
+          name: eval-results
+          path: evals/results/
+          if-no-files-found: ignore

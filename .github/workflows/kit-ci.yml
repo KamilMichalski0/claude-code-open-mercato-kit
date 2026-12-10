@@ -1,0 +1,21 @@
+name: Kit CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Installer tests
+        run: node --test __tests__/*.test.mjs
+      - name: Template tests (gates, eval runner, intents, skills)
+        working-directory: template
+        run: node --test .claude/hooks/__tests__/*.test.mjs evals/__tests__/*.test.mjs scripts/intent/__tests__/*.test.mjs scripts/skills/__tests__/*.test.mjs

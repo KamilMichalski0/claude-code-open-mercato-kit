@@ -1,0 +1,60 @@
+name: CI
+
+# Deterministic gate for every pull request and every push to main. No model
+# calls and no secrets: agent evals run in their own workflow.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Enable corepack (yarn 4 from packageManager)
+        run: corepack enable
+
+      - name: Restore yarn cache (global cache, enableGlobalCache is on)
+        uses: actions/cache@v4
+        with:
+          path: ~/.yarn/berry/cache
+          key: yarn-berry-${{ runner.os }}-${{ hashFiles('yarn.lock') }}
+          restore-keys: yarn-berry-${{ runner.os }}-
+
+      - name: Install
+        run: yarn install --immutable
+
+      - name: Generate module registries
+        run: yarn generate
+
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Lint
+        run: yarn lint
+
+      - name: Unit tests
+        run: yarn test --passWithNoTests
+
+      - name: Kit script tests (intents, skills)
+        run: yarn test:kit-scripts
+
+      - name: Intents and skills are valid
+        run: yarn intent:check && yarn skills:check
+
+      - name: Hook tests
+        run: yarn test:hooks
+
+      - name: Eval runner tests (no model calls)
+        run: yarn test:evals-runner
